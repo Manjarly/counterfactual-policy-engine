@@ -27,29 +27,29 @@ Optimizing dynamic pricing and marketplace dispatch (e.g. streaming CDN cache ro
 ```mermaid
 flowchart TD
     subgraph S1 ["1. Spatio-Temporal Environment (H3 + Polars)"]
-        H3[H3 Hexagonal Spatial Index] --> Sim[City-Scale Supply/Demand Simulator]
-        Sim --> Log[Logged Trajectories: s, a, r, s', μ, W]
+        H3["H3 Hexagonal Spatial Index"] --> Sim["City-Scale Supply/Demand Simulator"]
+        Sim --> Log["Logged Trajectories: s, a, r, s', mu, W"]
     end
 
     subgraph S2 ["2. Causal Inference & Elasticity (EconML / DML)"]
-        Log --> DML[Robinson Double Machine Learning]
-        DML --> CATE[Heterogeneous Elasticity Curve \tau(X)]
-        DML --> Refute[Placebo & Refutation Tests]
+        Log --> DML["Robinson Double Machine Learning"]
+        DML --> CATE["Heterogeneous Elasticity Curve tau(X)"]
+        DML --> Refute["Placebo & Refutation Tests"]
     end
 
     subgraph S3 ["3. Offline RL & Counterfactual Evaluation (PyTorch / OPE)"]
-        Log --> CQL[Conservative Q-Learning / CQL]
+        Log --> CQL["Conservative Q-Learning / CQL"]
         CATE --> CQL
-        CQL --> OPE[Off-Policy Evaluation: Doubly Robust & SNIS]
+        CQL --> OPE["Off-Policy Evaluation: Doubly Robust & SNIS"]
     end
 
     subgraph S4 ["4. Distributed Real-Time Serving (FastAPI + Ray + Redis)"]
-        FastAPI[FastAPI Async REST Service] <--> Redis[(Redis Spatial State Cache)]
-        FastAPI <--> RayWorkers[Ray Distributed Inference Pool]
-        RayWorkers --> DispatchOut[Sub-2ms Optimal Surge & Dispatch Decision]
+        FastAPI["FastAPI Async REST Service"] <--> Redis[("Redis Spatial State Cache")]
+        FastAPI <--> RayWorkers["Ray Distributed Inference Pool"]
+        RayWorkers --> DispatchOut["Sub-2ms Optimal Surge & Dispatch Decision"]
     end
 
-    OPE --> Benchmark[5. Comparative Benchmark & Live UI]
+    OPE --> Benchmark["5. Comparative Benchmark & Live UI"]
     DispatchOut --> Benchmark
 ```
 
@@ -107,14 +107,14 @@ $$\hat{\theta} = \arg\min_\theta \frac{1}{N} \sum_{i=1}^N (\tilde{Y}_i - \theta(
 
 ```mermaid
 flowchart LR
-    W[Confounders W: Weather, Time, Zone] -->|Nuisance Model g| Y_hat[Predicted Demand Ŷ]
-    W -->|Nuisance Model m| T_hat[Predicted Surge T̂]
-    Y[Observed Demand Y] -->|Subtract| Y_res[Residual Demand Ỹ]
+    W["Confounders W: Weather, Time, Zone"] -->|Nuisance Model g| Y_hat["Predicted Demand Y-hat"]
+    W -->|Nuisance Model m| T_hat["Predicted Surge T-hat"]
+    Y["Observed Demand Y"] -->|Subtract| Y_res["Residual Demand Y-tilde"]
     Y_hat -->|Subtract| Y_res
-    T[Observed Surge T] -->|Subtract| T_res[Residual Surge T̃]
+    T["Observed Surge T"] -->|Subtract| T_res["Residual Surge T-tilde"]
     T_hat -->|Subtract| T_res
-    Y_res & T_res --> FinalReg[Orthogonalized CATE Stage: Ỹ = \tau(X) T̃]
-    FinalReg --> PureATE[Unconfounded Causal Elasticity \tau]
+    Y_res & T_res --> FinalReg["Orthogonalized CATE Stage: Y-tilde = tau(X) * T-tilde"]
+    FinalReg --> PureATE["Unconfounded Causal Elasticity tau"]
 ```
 
 ### 2. Conservative Q-Learning (CQL) Discrete Loss
