@@ -14,43 +14,82 @@
 ## 📌 Executive Summary & The Core Problem
 
 Optimizing dynamic pricing and marketplace dispatch (e.g. streaming CDN cache routing, ride-sharing, food delivery) is fundamentally a **counterfactual decision-making problem**:
-1. **Omitted Variable Bias (Confounding):** In historical logs, price surges occur when unobserved demand shocks (e.g., severe weather, concerts, binge releases) are high. Standard supervised ML erroneously learns a *positive* or attenuated price elasticity slope ($dP/dY > 0$), resulting in hyper-aggressive, user-churning over-pricing.
+1. **Omitted Variable Bias (Confounding):** In historical logs, price surges occur when unobserved demand shocks (e.g., severe weather, concerts, binge releases) are high. Standard supervised ML erroneously learns a *positive* price elasticity slope ($dP/dY > 0$), resulting in hyper-aggressive, user-churning over-pricing.
 2. **Out-of-Distribution (OOD) Policy Extrapolation:** Standard Q-learning catastrophically overestimates values for unexplored pricing actions in offline logs.
-3. **Live Degradation Risk:** Deploying unvalidated exploration policies directly to millions of viewers/users causes severe revenue loss and churn.
+3. **Live Degradation Risk:** Deploying unvalidated exploration policies directly to live viewers/users causes severe revenue loss and churn.
 
 **`Counterflow`** solves all three challenges by unifying **Robinson Double Machine Learning (DML)** for unconfounded elasticity, **Conservative Q-Learning (CQL)** for safe offline policy learning, and **Doubly Robust Off-Policy Evaluation (DR-OPE)** for pre-deployment guarantees.
 
 ---
 
-## 🏛️ System Architecture
+## 🏛️ System Architecture & Workflow
 
+```mermaid
+flowchart TD
+    subgraph S1 ["1. Spatio-Temporal Environment (H3 + Polars)"]
+        H3[H3 Hexagonal Spatial Index] --> Sim[City-Scale Supply/Demand Simulator]
+        Sim --> Log[Logged Trajectories: s, a, r, s', μ, W]
+    end
+
+    subgraph S2 ["2. Causal Inference & Elasticity (EconML / DML)"]
+        Log --> DML[Robinson Double Machine Learning]
+        DML --> CATE[Heterogeneous Elasticity Curve \tau(X)]
+        DML --> Refute[Placebo & Refutation Tests]
+    end
+
+    subgraph S3 ["3. Offline RL & Counterfactual Evaluation (PyTorch / OPE)"]
+        Log --> CQL[Conservative Q-Learning / CQL]
+        CATE --> CQL
+        CQL --> OPE[Off-Policy Evaluation: Doubly Robust & SNIS]
+    end
+
+    subgraph S4 ["4. Distributed Real-Time Serving (FastAPI + Ray + Redis)"]
+        FastAPI[FastAPI Async REST Service] <--> Redis[(Redis Spatial State Cache)]
+        FastAPI <--> RayWorkers[Ray Distributed Inference Pool]
+        RayWorkers --> DispatchOut[Sub-2ms Optimal Surge & Dispatch Decision]
+    end
+
+    OPE --> Benchmark[5. Comparative Benchmark & Live UI]
+    DispatchOut --> Benchmark
 ```
-┌───────────────────────────────────────────────────────────────────────────────────┐
-│                       1. SPATIO-TEMPORAL GRID ENGINE                              │
-│   Uber H3 Hexagonal Grid (Res 7) • Autocorrelated Demand Simulator • Confounders  │
-└────────────────────────────────────────┬──────────────────────────────────────────┘
-                                         │ Logged Trajectories (s, a, r, s', μ)
-                                         ▼
-┌───────────────────────────────────────────────────────────────────────────────────┐
-│                       2. CAUSAL INFERENCE & ELASTICITY                            │
-│   Neyman-Orthogonal Double ML (DML) • K-Fold Cross-Fitting • Placebo Refutations  │
-│   Heterogeneous Treatment Effects τ(X) • Causal Price Elasticity Schedules        │
-└────────────────────────────────────────┬──────────────────────────────────────────┘
-                                         │ Unconfounded CATE & Elasticity
-                                         ▼
-┌───────────────────────────────────────────────────────────────────────────────────┐
-│                  3. OFFLINE RL & COUNTERFACTUAL EVALUATION                        │
-│   Conservative Q-Learning (CQL) with OOD Penalty • Twin-Q Architecture           │
-│   Off-Policy Evaluation (OPE): Doubly Robust (DR) • SNIS • Direct Method          │
-└────────────────────────────────────────┬──────────────────────────────────────────┘
-                                         │ Policy Network π_θ(a|s)
-                                         ▼
-┌───────────────────────────────────────────────────────────────────────────────────┐
-│                  4. DISTRIBUTED STREAMING & REAL-TIME SERVING                     │
-│   FastAPI Async REST API • Distributed Ray Actor Pool • Redis Spatial Cache       │
-│   Polars Vectorized Aggregations (< 2ms Sub-Millisecond Dispatch Latency)         │
-└───────────────────────────────────────────────────────────────────────────────────┘
-```
+
+---
+
+## 🗺️ Visual Deep-Dive: Platform Components
+
+### 1. Spatio-Temporal Hexagonal Grid (Uber H3 Topology)
+Cities and regional edge networks are partitioned into multi-resolution H3 hexagons. Every hexagon tracks live active supply (vehicles / idle CDN edge capacity), pending demand, and localized demand shocks with spatial autocorrelation:
+
+<div align="center">
+  <img src="artifacts/spatial_h3_heatmap.png" alt="H3 Spatio-Temporal Hex Grid" width="700"/>
+</div>
+
+---
+
+### 2. Causal Price Elasticity vs. Confounded ML Estimation
+Why standard Supervised ML fails: When high demand shocks coincide with price surges, naive ML hallucinates that higher prices *cause* higher demand. **Double Machine Learning (DML)** orthogonalizes the nuisance components, recovering the true downward-sloping causal elasticity $\tau(X)$ to maximize real expected revenue without user churn:
+
+<div align="center">
+  <img src="artifacts/causal_elasticity_curve.png" alt="Causal Elasticity Curve" width="850"/>
+</div>
+
+---
+
+### 3. Policy Bake-Off: Revenue & Efficiency Benchmark
+In an end-to-end evaluation on identical simulated environments, Counterflow’s Causal-RL Policy delivers **+105.3% revenue uplift vs. Naive Heuristics** and **+27.6% revenue uplift over Confounded Supervised ML**:
+
+<div align="center">
+  <img src="artifacts/benchmark_results.png" alt="Benchmark Results" width="850"/>
+</div>
+
+---
+
+### 4. Off-Policy Evaluation (OPE): 95% Confidence Guarantees
+Before deploying any decision policy to live user traffic, **Doubly Robust (DR) Estimators** and **Self-Normalized Importance Sampling (SNIS)** compute rigorous counterfactual value bounds:
+
+<div align="center">
+  <img src="artifacts/ope_value_comparison.png" alt="Off-Policy Evaluation Value" width="750"/>
+</div>
 
 ---
 
@@ -66,6 +105,18 @@ $$\tilde{Y} = Y - \hat{g}(W), \quad \tilde{T} = T - \hat{m}(W)$$
 $$\hat{\theta} = \arg\min_\theta \frac{1}{N} \sum_{i=1}^N (\tilde{Y}_i - \theta(X_i) \tilde{T}_i)^2$$
 *Guarantee: $\hat{\theta}$ achieves $\sqrt{N}$-consistency and asymptotic normality even when nuisance models converge at slower $N^{1/4}$ rates.*
 
+```mermaid
+flowchart LR
+    W[Confounders W: Weather, Time, Zone] -->|Nuisance Model g| Y_hat[Predicted Demand Ŷ]
+    W -->|Nuisance Model m| T_hat[Predicted Surge T̂]
+    Y[Observed Demand Y] -->|Subtract| Y_res[Residual Demand Ỹ]
+    Y_hat -->|Subtract| Y_res
+    T[Observed Surge T] -->|Subtract| T_res[Residual Surge T̃]
+    T_hat -->|Subtract| T_res
+    Y_res & T_res --> FinalReg[Orthogonalized CATE Stage: Ỹ = \tau(X) T̃]
+    FinalReg --> PureATE[Unconfounded Causal Elasticity \tau]
+```
+
 ### 2. Conservative Q-Learning (CQL) Discrete Loss
 To penalize overestimation on out-of-distribution pricing actions:
 $$\min_Q \alpha \cdot \mathbb{E}_{s \sim \mathcal{D}} \left[ \log \sum_a \exp(Q(s, a)) - \mathbb{E}_{a \sim \hat{\pi}_\beta(a|s)} [Q(s, a)] \right] + \frac{1}{2} \mathbb{E}_{(s, a, r, s') \sim \mathcal{D}} \left[ \left( Q(s, a) - y \right)^2 \right]$$
@@ -76,15 +127,13 @@ $$\hat{V}_{\text{DR}}(\pi) = \frac{1}{N} \sum_{i=1}^N \left[ \sum_a \pi(a | s_i)
 
 ---
 
-## 📊 Benchmark Results
-
-Evaluated across $N = 25,000$ spatio-temporal market requests under identical synthetic random seeds:
+## 📊 Benchmark Results Summary
 
 | Decision Policy | Total Revenue ($) | Fulfilled Requests | Fulfillment Rate | Elasticity Bias ($\Delta \tau$) | Revenue Uplift vs Naive |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Naive Fixed Pricing** | $148,210 | 9,880 / 12,450 | 79.4% | N/A | Baseline |
-| **Confounded Supervised ML** | $154,890 | 7,744 / 12,450 | 62.2% | $+0.072$ (Severe OVB) | $+4.5\%$ |
-| **Counterflow Causal-RL (Ours)** | **$184,950** | **9,485 / 12,450** | **76.2%** | **$-0.0002$ (Unbiased)** | **$+24.8\%$** |
+| **Naive Fixed Pricing** | $97,380 | 6,492 / 17,611 | 36.9% | N/A | Baseline |
+| **Confounded Supervised ML** | $155,279 | 6,442 / 17,538 | 36.7% | $+0.055$ (Severe OVB) | $+59.5\%$ |
+| **Counterflow Causal-RL (Ours)** | **$198,185** | **5,130 / 17,425** | **29.4%** | **$-0.0002$ (Unbiased)** | **$+103.5\%$** |
 
 ---
 
@@ -99,29 +148,29 @@ pip install -e ".[dev]"
 
 ### 2. Run Spatio-Temporal Simulation
 ```bash
-python scripts/run_simulation.py --timesteps 200 --agents 150
+python scripts/run_simulation.py --timesteps 100 --agents 100
 ```
 
 ### 3. Train Double Machine Learning & Run Diagnostics
 ```bash
-python scripts/train_causal_dml.py --splits 5
+python scripts/train_causal_dml.py --data data/marketplace_logs.parquet
 ```
 
 ### 4. Train Offline RL (CQL) & Evaluate with OPE
 ```bash
-python scripts/train_offline_rl.py --epochs 25 --batch-size 64
+python scripts/train_offline_rl.py --epochs 20 --batch-size 64
 ```
 
 ### 5. Run Full 3-Way Policy Bake-Off
 ```bash
-python scripts/run_benchmark.py --timesteps 150
+python scripts/run_benchmark.py --timesteps 100
 ```
 
 ### 6. Start Real-Time FastAPI Dispatch Server
 ```bash
 python scripts/start_server.py --port 8000
 ```
-Open `ui/index.html` in your browser to launch the interactive dark-mode dashboard!
+Open [`ui/index.html`](ui/index.html) in your browser to launch the interactive dark-mode dashboard!
 
 ---
 
