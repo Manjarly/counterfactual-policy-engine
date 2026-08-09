@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "counterfactual-policy-engine"
+version = "0.1.0"
+description = "Distributed Spatio-Temporal Dynamic Pricing & Causal Offline Policy Platform"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    { name = "Amit Manjarly", email = "manjarly@asu.edu" }
+]
+license = { text = "Apache-2.0" }
+dependencies = [
+    "h3>=3.7.0",
+    "numpy>=1.23.0",
+    "scipy>=1.9.0",
+    "torch>=2.0.0",
+    "scikit-learn>=1.2.0",
+    "polars>=0.19.0",
+    "ray>=2.8.0",
+    "fastapi>=0.100.0",
+    "uvicorn>=0.22.0",
+    "pydantic>=2.0.0",
+    "redis>=4.5.0",
+    "matplotlib>=3.7.0",
+    "rich>=13.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.3.0",
+    "httpx>=0.24.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
