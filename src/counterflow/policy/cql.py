@@ -1,7 +1,9 @@
 """
 Conservative Q-Learning (CQL) for Offline Contextual Decision Making.
 
-Penalizes out-of-distribution (OOD) action Q-values to guarantee safe policy
+Penalizes out-of-distribution (OOD) action Q-values to mitigate extrapolation
+overestimation in offline RL (theoretical expected-value lower bound holds under
+tabular/exact backups and sufficiently large alpha; empirically validated via OPE).
 learning from logged offline observational data.
 """
 

@@ -88,7 +88,8 @@ class ImportanceSamplingEstimator:
 class DoublyRobustEstimator:
     """
     Doubly Robust (DR) Off-Policy Evaluation.
-    Combines reward regression model with importance weights. Unbiased if EITHER is correct.
+    Combines reward regression model with importance weights. Consistent if EITHER
+    the propensity model or reward model is correctly specified under common support.
     """
 
     @classmethod
